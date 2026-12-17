@@ -77,3 +77,4 @@ See `server/.env.example` and `client/.env.example`. Groq and Hindsight keys are
 - Company search only returns private workspace records. A company name alone never establishes a client relationship. Add unknown companies manually; public company research is not represented as client history.
 - `GET /health` checks the API and PostgreSQL connection.
 - `render.yaml` provisions the services, but secrets and final service URLs must be configured in Render. No deployment is claimed until it is performed and verified.
+.
