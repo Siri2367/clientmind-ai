@@ -78,7 +78,7 @@ export async function retainClientMemory(input: {
             workspaceId: input.workspaceId,
             clientId: input.clientId,
             meetingId: input.meetingId,
-            synthetic: !!input.synthetic,
+            synthetic: String(!!input.synthetic),
           },
         },
       ],
