@@ -1,0 +1,194 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+model User {
+  id           String            @id @default(uuid()) @db.Uuid
+  name         String
+  email        String            @unique
+  passwordHash String
+  createdAt    DateTime          @default(now())
+  memberships  WorkspaceMember[]
+  auditLogs    AuditLog[]
+}
+model Workspace {
+  id              String             @id @default(uuid()) @db.Uuid
+  name            String
+  hindsightBankId String?            @unique
+  createdAt       DateTime           @default(now())
+  members         WorkspaceMember[]
+  companies       Company[]
+  meetings        Meeting[]
+  followUps       FollowUp[]
+  memoryEvents    MemoryEvent[]
+  requirements    ClientRequirement[]
+  preferences     ClientPreference[]
+  outcomes        DealOutcome[]
+  insights        AiInsight[]
+  auditLogs       AuditLog[]
+}
+model WorkspaceMember {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @db.Uuid
+  workspaceId String    @db.Uuid
+  role        String    @default("OWNER")
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  @@unique([userId, workspaceId])
+  @@index([workspaceId])
+}
+model Company {
+  id          String             @id @default(uuid()) @db.Uuid
+  workspaceId String             @db.Uuid
+  name        String
+  industry    String?
+  description String?
+  website     String?
+  sourceType  String             @default("PRIVATE")
+  status      String             @default("ACTIVE")
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  workspace   Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  meetings    Meeting[]
+  followUps   FollowUp[]
+  requirements ClientRequirement[]
+  preferences ClientPreference[]
+  outcomes    DealOutcome[]
+  insights    AiInsight[]
+  memoryEvents MemoryEvent[]
+  @@unique([workspaceId, name])
+  @@index([workspaceId, name])
+}
+model Meeting {
+  id             String        @id @default(uuid()) @db.Uuid
+  workspaceId    String        @db.Uuid
+  companyId      String        @db.Uuid
+  createdById    String        @db.Uuid
+  occurredAt     DateTime      @default(now())
+  notes          String
+  summary        String?
+  extracted      Json?
+  outcome        String?
+  interactionType String       @default("MEETING")
+  synthetic      Boolean       @default(false)
+  company        Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  workspace      Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  memoryEvents   MemoryEvent[]
+  commitments    Commitment[]
+  requirements   ClientRequirement[]
+  preferences    ClientPreference[]
+  outcomes       DealOutcome[]
+  @@index([workspaceId, companyId, occurredAt])
+}
+model Commitment {
+  id          String   @id @default(uuid()) @db.Uuid
+  meetingId   String   @db.Uuid
+  description String
+  owner       String?
+  dueAt       DateTime?
+  status      String   @default("PENDING")
+  meeting     Meeting  @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  @@index([meetingId, status])
+}
+model FollowUp {
+  id          String    @id @default(uuid()) @db.Uuid
+  workspaceId String    @db.Uuid
+  companyId   String    @db.Uuid
+  title       String
+  body        String
+  dueAt       DateTime?
+  status      String    @default("PENDING")
+  createdAt   DateTime  @default(now())
+  completedAt DateTime?
+  company     Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  @@index([workspaceId, status, dueAt])
+}
+model MemoryEvent {
+  id           String    @id @default(uuid()) @db.Uuid
+  workspaceId  String    @db.Uuid
+  companyId    String    @db.Uuid
+  meetingId    String?   @db.Uuid
+  operation    String
+  status       String
+  summary      String
+  providerRef  String?
+  errorMessage String?
+  payload      Json?
+  createdAt    DateTime  @default(now())
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  company      Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  meeting      Meeting?  @relation(fields: [meetingId], references: [id], onDelete: SetNull)
+  @@index([workspaceId, companyId, createdAt])
+}
+model ClientRequirement {
+  id             String    @id @default(uuid()) @db.Uuid
+  workspaceId    String    @db.Uuid
+  companyId      String    @db.Uuid
+  name           String
+  value          String
+  sourceMeetingId String?  @db.Uuid
+  isCurrent      Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  company        Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  sourceMeeting  Meeting?  @relation(fields: [sourceMeetingId], references: [id], onDelete: SetNull)
+  @@index([workspaceId, companyId, isCurrent])
+}
+model ClientPreference {
+  id             String    @id @default(uuid()) @db.Uuid
+  workspaceId    String    @db.Uuid
+  companyId      String    @db.Uuid
+  category       String
+  value          String
+  confidence     Float     @default(0.7)
+  sourceMeetingId String?  @db.Uuid
+  createdAt      DateTime  @default(now())
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  company        Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  sourceMeeting  Meeting?  @relation(fields: [sourceMeetingId], references: [id], onDelete: SetNull)
+  @@index([workspaceId, companyId])
+}
+model DealOutcome {
+  id          String    @id @default(uuid()) @db.Uuid
+  workspaceId String    @db.Uuid
+  companyId   String    @db.Uuid
+  meetingId   String?   @db.Uuid
+  outcome     String
+  strategy    String?
+  notes       String?
+  value       Float?
+  recordedAt  DateTime  @default(now())
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  company     Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  meeting     Meeting?  @relation(fields: [meetingId], references: [id], onDelete: SetNull)
+  @@index([workspaceId, companyId, recordedAt])
+}
+model AiInsight {
+  id          String    @id @default(uuid()) @db.Uuid
+  workspaceId String    @db.Uuid
+  companyId   String?   @db.Uuid
+  kind        String
+  content     String
+  evidence    Json?
+  createdAt   DateTime  @default(now())
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  company     Company?  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  @@index([workspaceId, createdAt])
+}
+model AuditLog {
+  id          String    @id @default(uuid()) @db.Uuid
+  workspaceId String    @db.Uuid
+  userId      String?   @db.Uuid
+  action      String
+  entityType  String
+  entityId    String?
+  metadata    Json?
+  createdAt   DateTime  @default(now())
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user        User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  @@index([workspaceId, createdAt])
+}
